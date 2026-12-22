@@ -1,0 +1,82 @@
+{
+  "$schema": "https://agentdev.local/schemas/models.v1.json",
+  "version": "1.0.0",
+  "providers": {
+    "google": {
+      "type": "cloud",
+      "description": "Google Gemini Cloud API (configured via GOOGLE_GENERATIVE_AI_API_KEY / GEMINI_API_KEY)"
+    },
+    "llama_cpp": {
+      "type": "openai-compatible",
+      "name": "Local llama.cpp Server",
+      "baseURL": "http://localhost:8080/v1",
+      "apiKey": "llama-cpp-local",
+      "models": {
+        "qwen3.6": {
+          "name": "Qwen 3.6 (Local llama.cpp)",
+          "contextLimit": 32768,
+          "outputLimit": 8192
+        },
+        "gemma4": {
+          "name": "Gemma 4 (Local llama.cpp)",
+          "contextLimit": 32768,
+          "outputLimit": 4096
+        }
+      }
+    }
+  },
+  "tiers": {
+    "reasoning": {
+      "description": "High-reasoning cloud model for orchestration, requirements, architecture, UI/UX strategy, and security audits.",
+      "opencode": "google/gemini-2.5-pro",
+      "antigravity": "pro",
+      "displayName": "Gemini (Cloud · Reasoning)"
+    },
+    "coding-local": {
+      "description": "Local high-throughput coding model via llama.cpp for TDD slice implementation and QA test authoring.",
+      "opencode": "llama_cpp/qwen3.6",
+      "antigravity": "inherit",
+      "displayName": "qwen3.6 (Local llama.cpp · Coding)"
+    },
+    "fast-local": {
+      "description": "Local fast model via llama.cpp for documentation, changelogs, and lightweight triage.",
+      "opencode": "llama_cpp/gemma4",
+      "antigravity": "flash",
+      "displayName": "gemma4 (Local llama.cpp · Fast)"
+    }
+  },
+  "roles": {
+    "orchestrator": {
+      "tier": "reasoning",
+      "permissions": "orchestrator"
+    },
+    "analyst": {
+      "tier": "reasoning",
+      "permissions": "docs-only"
+    },
+    "architect": {
+      "tier": "reasoning",
+      "permissions": "docs-only"
+    },
+    "ui-ux": {
+      "tier": "reasoning",
+      "permissions": "design-and-docs"
+    },
+    "developer": {
+      "tier": "coding-local",
+      "permissions": "full-workspace"
+    },
+    "qa": {
+      "tier": "coding-local",
+      "permissions": "tests-and-reports"
+    },
+    "security": {
+      "tier": "reasoning",
+      "permissions": "read-and-audit"
+    },
+    "docs": {
+      "tier": "fast-local",
+      "permissions": "docs-only"
+    }
+  }
+}

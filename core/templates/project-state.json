@@ -1,0 +1,123 @@
+{
+  "schemaVersion": "1.0.0",
+  "project": {
+    "name": "Unnamed Project",
+    "summary": "Initialize with: python core/scripts/state_manager.py init --name \"...\" --summary \"...\"",
+    "status": "idle",
+    "activeAgent": "orchestrator",
+    "activePhase": "discovery",
+    "startedAt": null,
+    "updatedAt": null
+  },
+  "modelConfig": {
+    "source": "config/models.json",
+    "tiers": {
+      "reasoning": "Gemini (Cloud · Reasoning)",
+      "coding-local": "qwen3.6 (Local llama.cpp · Coding)",
+      "fast-local": "gemma4 (Local llama.cpp · Fast)"
+    }
+  },
+  "phases": [
+    {
+      "id": "discovery",
+      "name": "Discovery & Requirements",
+      "order": 1,
+      "owner": "analyst",
+      "tier": "reasoning",
+      "status": "pending",
+      "retries": 0,
+      "maxRetries": 3,
+      "artifacts": ["docs/prd.md"],
+      "startedAt": null,
+      "completedAt": null,
+      "summary": ""
+    },
+    {
+      "id": "architecture",
+      "name": "Architecture & Slices",
+      "order": 2,
+      "owner": "architect",
+      "tier": "reasoning",
+      "status": "pending",
+      "retries": 0,
+      "maxRetries": 3,
+      "artifacts": ["docs/architecture.md", "docs/adrs/"],
+      "startedAt": null,
+      "completedAt": null,
+      "summary": ""
+    },
+    {
+      "id": "ui-ux",
+      "name": "UI/UX Design Spec",
+      "order": 3,
+      "owner": "ui-ux",
+      "tier": "reasoning",
+      "status": "pending",
+      "retries": 0,
+      "maxRetries": 3,
+      "artifacts": ["docs/design-spec.md"],
+      "startedAt": null,
+      "completedAt": null,
+      "summary": ""
+    },
+    {
+      "id": "implementation",
+      "name": "TDD Slice Implementation",
+      "order": 4,
+      "owner": "developer",
+      "tier": "coding-local",
+      "status": "pending",
+      "retries": 0,
+      "maxRetries": 3,
+      "artifacts": ["src/", "tests/"],
+      "startedAt": null,
+      "completedAt": null,
+      "summary": ""
+    },
+    {
+      "id": "qa-review",
+      "name": "QA & Code Review",
+      "order": 5,
+      "owner": "qa",
+      "tier": "coding-local",
+      "status": "pending",
+      "retries": 0,
+      "maxRetries": 3,
+      "artifacts": ["docs/test-report.md"],
+      "startedAt": null,
+      "completedAt": null,
+      "summary": ""
+    },
+    {
+      "id": "security",
+      "name": "Security Audit",
+      "order": 6,
+      "owner": "security",
+      "tier": "reasoning",
+      "status": "pending",
+      "retries": 0,
+      "maxRetries": 3,
+      "artifacts": ["docs/security-report.md"],
+      "startedAt": null,
+      "completedAt": null,
+      "summary": ""
+    },
+    {
+      "id": "documentation",
+      "name": "Documentation & Release",
+      "order": 7,
+      "owner": "docs",
+      "tier": "fast-local",
+      "status": "pending",
+      "retries": 0,
+      "maxRetries": 3,
+      "artifacts": ["README.md", "CHANGELOG.md"],
+      "startedAt": null,
+      "completedAt": null,
+      "summary": ""
+    }
+  ],
+  "slices": [],
+  "gates": [],
+  "events": []
+}
