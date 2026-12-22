@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgentDev · Orchestration &amp; Progress Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --surface: #121a2e;
+      --surface-2: #18233d;
+      --border: #263456;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --cloud: #a78bfa;
+      --cloud-soft: rgba(167, 139, 250, 0.15);
+      --local: #34d399;
+      --local-soft: rgba(52, 211, 153, 0.15);
+      --fast: #fbbf24;
+      --fast-soft: rgba(251, 191, 36, 0.15);
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --radius: 12px;
+      --font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      line-height: 1.5;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(11, 16, 32, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), var(--cloud));
+      display: grid; place-items: center; font-weight: 800; color: #08101f;
+    }
+    .title-group h1 { margin: 0; font-size: 16px; font-weight: 700; }
+    .title-group p { margin: 0; font-size: 12px; color: var(--muted); }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--surface);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .dot.warn { background: var(--warn); }
+    .dot.err { background: var(--err); }
+    .dot.idle { background: var(--muted); }
+    button {
+      cursor: pointer;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    button:hover { border-color: var(--accent); background: #1e2d4f; }
+    button.primary { background: var(--accent); color: #071222; border-color: var(--accent); }
+    button.primary:hover { filter: brightness(1.08); }
+    main { max-width: 1400px; margin: 0 auto; padding: 20px 24px 48px; display: grid; gap: 20px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-value { font-size: 24px; font-weight: 700; margin-top: 6px; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .progress-bar {
+      height: 8px; border-radius: 999px; background: var(--surface-2);
+      overflow: hidden; margin-top: 10px;
+    }
+    .progress-fill {
+      height: 100%; background: linear-gradient(90deg, var(--accent), var(--ok));
+      transition: width 0.35s ease;
+    }
+    .section-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 14px; gap: 12px;
+    }
+    .section-head h2 { margin: 0; font-size: 15px; font-weight: 700; }
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+    }
+    .phase-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+    }
+    .phase-card.in_progress { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35); }
+    .phase-card.completed { border-color: rgba(34, 197, 94, 0.55); }
+    .phase-card.failed { border-color: var(--err); }
+    .phase-card.skipped { opacity: 0.65; }
+    .phase-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .phase-num { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+    .badge {
+      font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      text-transform: uppercase; letter-spacing: 0.03em;
+    }
+    .badge.completed, .badge.done, .badge.pass { background: rgba(34, 197, 94, 0.16); color: #4ade80; }
+    .badge.in_progress, .badge.running, .badge.review { background: var(--accent-soft); color: var(--accent); }
+    .badge.pending, .badge.idle, .badge.skipped { background: rgba(148, 163, 184, 0.15); color: var(--muted); }
+    .badge.failed, .badge.fail, .badge.blocked, .badge.escalated { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+    .tier-badge {
+      font-size: 11px; padding: 2px 7px; border-radius: 6px; display: inline-block; font-weight: 600;
+    }
+    .tier-reasoning { background: var(--cloud-soft); color: var(--cloud); }
+    .tier-coding-local { background: var(--local-soft); color: var(--local); }
+    .tier-fast-local { background: var(--fast-soft); color: var(--fast); }
+    .phase-name { font-size: 13px; font-weight: 700; }
+    .phase-meta { font-size: 12px; color: var(--muted); }
+    .artifact-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+    .artifact-chip {
+      font-family: var(--mono); font-size: 11px; padding: 2px 7px; border-radius: 6px;
+      background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--accent);
+      cursor: pointer; text-decoration: none;
+    }
+    .artifact-chip:hover { border-color: var(--accent); }
+    .two-col { display: grid; grid-template-columns: 1.25fr 1fr; gap: 20px; }
+    @media (max-width: 960px) { .two-col { grid-template-columns: 1fr; } }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 11px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.05em; }
+    .mono { font-family: var(--mono); font-size: 12px; }
+    .timeline { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; }
+    .event-row {
+      display: grid; grid-template-columns: 76px 96px 1fr; gap: 10px;
+      padding: 8px 10px; border-radius: 8px; background: var(--surface-2); font-size: 12px;
+      align-items: baseline;
+    }
+    .event-time { color: var(--muted); font-family: var(--mono); font-size: 11px; }
+    .event-agent { font-weight: 700; color: var(--accent); }
+    .event-row.warn .event-agent { color: var(--warn); }
+    .event-row.error .event-agent { color: var(--err); }
+    .empty { color: var(--muted); font-size: 13px; padding: 14px 0; }
+    dialog {
+      width: min(920px, 92vw);
+      max-height: 85vh;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0;
+    }
+    dialog::backdrop { background: rgba(4, 8, 18, 0.75); }
+    .modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 18px; border-bottom: 1px solid var(--border);
+    }
+    .modal-body {
+      padding: 18px; margin: 0; overflow: auto; max-height: calc(85vh - 60px);
+      font-family: var(--mono); font-size: 12px; white-space: pre-wrap; line-height: 1.55;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">AD</div>
+      <div class="title-group">
+        <h1 id="proj-name">AgentDev Orchestration</h1>
+        <p id="proj-summary">Loading project state...</p>
+      </div>
+    </div>
+    <div class="controls">
+      <span class="pill" id="proj-status-pill"><span class="dot idle"></span> idle</span>
+      <span class="pill" id="llama-pill"><span class="dot idle"></span> llama.cpp :8080</span>
+      <button id="toggle-poll">Auto-Refresh: ON</button>
+      <button class="primary" id="run-gate-btn">Run Full Gate</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="kpi-grid">
+      <div class="card">
+        <div class="kpi-label">Pipeline Progress</div>
+        <div class="kpi-value" id="kpi-progress">0%</div>
+        <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+        <div class="kpi-sub" id="kpi-phases-sub">0 / 7 phases completed</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Active Agent &amp; Phase</div>
+        <div class="kpi-value" id="kpi-active-agent">orchestrator</div>
+        <div class="kpi-sub" id="kpi-active-phase">Phase: discovery</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Vertical Slices</div>
+        <div class="kpi-value" id="kpi-slices">0 / 0</div>
+        <div class="kpi-sub" id="kpi-slices-sub">Waiting for architect slice plan</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Latest Quality / Security Gate</div>
+        <div class="kpi-value" id="kpi-gate">—</div>
+        <div class="kpi-sub" id="kpi-gate-sub">No gate run recorded yet</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <h2>Orchestration Pipeline &amp; LLM Tier Routing</h2>
+        <span class="kpi-sub" id="last-updated"></span>
+      </div>
+      <div class="pipeline" id="pipeline"></div>
+    </section>
+
+    <section class="two-col">
+      <div class="card">
+        <div class="section-head">
+          <h2>Vertical Implementation Slices</h2>
+        </div>
+        <div id="slices-container"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <h2>Quality &amp; Security Gates</h2>
+        </div>
+        <div id="gates-container"></div>
+      </div>
+    </section>
+
+    <section class="two-col">
+      <div class="card">
+        <div class="section-head">
+          <h2>Live Agent Handoff &amp; Activity Log</h2>
+        </div>
+        <div class="timeline" id="events-container"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <h2>Workspace Artifacts</h2>
+        </div>
+        <div class="artifact-links" id="artifacts-container"></div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="artifact-modal">
+    <div class="modal-head">
+      <strong class="mono" id="modal-title">Artifact</strong>
+      <button id="modal-close">Close</button>
+    </div>
+    <pre class="modal-body" id="modal-body"></pre>
+  </dialog>
+
+  <script>
+    let autoRefresh = true;
+    let pollHandle = null;
+
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function fmtTime(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      return Number.isNaN(d.getTime()) ? iso : d.toLocaleTimeString("de-DE", { hour12: false });
+    }
+
+    function tierClass(tier) {
+      if (tier === "coding-local") return "tier-coding-local";
+      if (tier === "fast-local") return "tier-fast-local";
+      return "tier-reasoning";
+    }
+
+    async function openArtifact(path) {
+      const modal = document.getElementById("artifact-modal");
+      document.getElementById("modal-title").textContent = path;
+      document.getElementById("modal-body").textContent = "Loading...";
+      modal.showModal();
+      try {
+        const res = await fetch("/api/artifact?path=" + encodeURIComponent(path));
+        const data = await res.json();
+        document.getElementById("modal-body").textContent = res.ok ? data.content : (data.error || "Unable to load artifact.");
+      } catch (e) {
+        document.getElementById("modal-body").textContent = "Error: " + e.message;
+      }
+    }
+
+    function render(payload) {
+      const state = payload.state || {};
+      const proj = state.project || {};
+      const phases = state.phases || [];
+      const slices = state.slices || [];
+      const gates = state.gates || [];
+      const events = state.events || [];
+      const tierLabels = (state.modelConfig && state.modelConfig.tiers) || {};
+      const llama = payload.llamaStatus || { online: false, url: "http://localhost:8080/v1", models: [] };
+
+      document.getElementById("proj-name").textContent = proj.name || "AgentDev Orchestration";
+      document.getElementById("proj-summary").textContent = proj.summary || payload.root || "";
+      document.getElementById("last-updated").textContent = proj.updatedAt ? ("Updated: " + fmtTime(proj.updatedAt)) : "";
+
+      const status = proj.status || "idle";
+      const dotCls = status === "completed" ? "ok" : (status === "running" ? "warn" : (status === "escalated" ? "err" : "idle"));
+      document.getElementById("proj-status-pill").innerHTML = `<span class="dot ${dotCls}"></span> ${esc(status)}`;
+
+      const llamaModels = llama.models && llama.models.length ? ` (${llama.models.slice(0, 2).join(", ")})` : "";
+      document.getElementById("llama-pill").innerHTML =
+        `<span class="dot ${llama.online ? "ok" : "err"}"></span> llama.cpp :8080 ${llama.online ? "ONLINE" : "OFFLINE"}${esc(llamaModels)}`;
+
+      const donePhases = phases.filter(p => p.status === "completed" || p.status === "skipped").length;
+      const pct = phases.length ? Math.round((donePhases / phases.length) * 100) : 0;
+      document.getElementById("kpi-progress").textContent = pct + "%";
+      document.getElementById("progress-fill").style.width = pct + "%";
+      document.getElementById("kpi-phases-sub").textContent = `${donePhases} / ${phases.length} phases completed`;
+
+      document.getElementById("kpi-active-agent").textContent = proj.activeAgent || "orchestrator";
+      document.getElementById("kpi-active-phase").textContent = "Phase: " + (proj.activePhase || "—");
+
+      const doneSlices = slices.filter(s => s.status === "done").length;
+      document.getElementById("kpi-slices").textContent = `${doneSlices} / ${slices.length}`;
+      document.getElementById("kpi-slices-sub").textContent = slices.length ? `${slices.length - doneSlices} remaining` : "No slices registered yet";
+
+      const lastGate = gates.length ? gates[gates.length - 1] : null;
+      document.getElementById("kpi-gate").innerHTML = lastGate
+        ? `<span class="badge ${esc(lastGate.status)}">${esc(lastGate.status)}</span>`
+        : "—";
+      document.getElementById("kpi-gate-sub").textContent = lastGate ? `${lastGate.mode}: ${lastGate.summary}` : "No gate run recorded yet";
+
+      document.getElementById("pipeline").innerHTML = phases.map(p => {
+        const tierName = tierLabels[p.tier] || p.tier;
+        const chips = (p.artifacts || []).map(a =>
+          `<button class="artifact-chip" onclick="openArtifact('${esc(a)}')">${esc(a)}</button>`
+        ).join("");
+        return `
+          <div class="phase-card ${esc(p.status)}">
+            <div class="phase-top">
+              <span class="phase-num">P${esc(p.order)}</span>
+              <span class="badge ${esc(p.status)}">${esc(p.status)}</span>
+            </div>
+            <div class="phase-name">${esc(p.name)}</div>
+            <div class="phase-meta">Owner: <strong>${esc(p.owner)}</strong> · Retries: ${esc(p.retries || 0)}/${esc(p.maxRetries || 3)}</div>
+            <div><span class="tier-badge ${tierClass(p.tier)}">${esc(tierName)}</span></div>
+            ${p.summary ? `<div class="phase-meta">${esc(p.summary)}</div>` : ""}
+            <div class="artifact-links">${chips}</div>
+          </div>
+        `;
+      }).join("");
+
+      const slicesEl = document.getElementById("slices-container");
+      if (!slices.length) {
+        slicesEl.innerHTML = `<div class="empty">No vertical slices registered yet. Architect populates these in Phase 2.</div>`;
+      } else {
+        slicesEl.innerHTML = `<table>
+          <thead><tr><th>ID</th><th>Title</th><th>Status</th><th>Files</th></tr></thead>
+          <tbody>
+            ${slices.map(s => `
+              <tr>
+                <td class="mono"><strong>${esc(s.id)}</strong></td>
+                <td>${esc(s.title)}${s.notes ? `<div class="kpi-sub">${esc(s.notes)}</div>` : ""}</td>
+                <td><span class="badge ${esc(s.status)}">${esc(s.status)}</span></td>
+                <td class="mono">${esc((s.files || []).join(", "))}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>`;
+      }
+
+      const gatesEl = document.getElementById("gates-container");
+      if (!gates.length) {
+        gatesEl.innerHTML = `<div class="empty">No deterministic gate checks recorded yet. Click "Run Full Gate" or run <code>gate_check.py --record-state</code>.</div>`;
+      } else {
+        gatesEl.innerHTML = [...gates].reverse().slice(0, 6).map(g => `
+          <div style="padding:10px;border-radius:8px;background:var(--surface-2);margin-bottom:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <strong>${esc(g.mode.toUpperCase())} GATE · ${esc(g.summary)}</strong>
+              <span class="badge ${esc(g.status)}">${esc(g.status)}</span>
+            </div>
+            <div class="kpi-sub" style="margin-bottom:6px;">${fmtTime(g.timestamp)}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              ${(g.checks || []).map(c => `<span class="badge ${esc(c.status)}" title="${esc(c.detail)}">${esc(c.name)}: ${esc(c.status)}</span>`).join("")}
+            </div>
+          </div>
+        `).join("");
+      }
+
+      const eventsEl = document.getElementById("events-container");
+      if (!events.length) {
+        eventsEl.innerHTML = `<div class="empty">No agent activity events yet.</div>`;
+      } else {
+        eventsEl.innerHTML = [...events].reverse().slice(0, 40).map(e => `
+          <div class="event-row ${esc(e.level)}">
+            <span class="event-time">${fmtTime(e.timestamp)}</span>
+            <span class="event-agent">${esc(e.agent)}</span>
+            <span>${esc(e.message)}</span>
+          </div>
+        `).join("");
+      }
+
+      const arts = payload.artifacts || [];
+      document.getElementById("artifacts-container").innerHTML = arts.length
+        ? arts.map(a => `<button class="artifact-chip" onclick="openArtifact('${esc(a)}')">${esc(a)}</button>`).join("")
+        : `<div class="empty">No workspace artifacts discovered yet.</div>`;
+    }
+
+    async function refresh() {
+      try {
+        const res = await fetch("/api/state");
+        if (res.ok) render(await res.json());
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    document.getElementById("modal-close").addEventListener("click", () => {
+      document.getElementById("artifact-modal").close();
+    });
+
+    document.getElementById("toggle-poll").addEventListener("click", (e) => {
+      autoRefresh = !autoRefresh;
+      e.target.textContent = "Auto-Refresh: " + (autoRefresh ? "ON" : "OFF");
+      if (autoRefresh) {
+        refresh();
+        pollHandle = setInterval(refresh, 2500);
+      } else if (pollHandle) {
+        clearInterval(pollHandle);
+        pollHandle = null;
+      }
+    });
+
+    document.getElementById("run-gate-btn").addEventListener("click", async (e) => {
+      e.target.disabled = true;
+      e.target.textContent = "Running Gate...";
+      try {
+        await fetch("/api/run-gate", { method: "POST" });
+        await refresh();
+      } finally {
+        e.target.disabled = false;
+        e.target.textContent = "Run Full Gate";
+      }
+    });
+
+    refresh();
+    pollHandle = setInterval(refresh, 2500);
+  </script>
+</body>
+</html>
